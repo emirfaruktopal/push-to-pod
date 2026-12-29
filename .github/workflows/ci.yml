@@ -6,6 +6,7 @@ on:
     paths: [app/**, .github/workflows/ci.yml]
   pull_request:
     paths: [app/**, .github/workflows/ci.yml]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,7 +31,7 @@ jobs:
 
   image:
     needs: test
-    if: github.event_name == 'push'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
