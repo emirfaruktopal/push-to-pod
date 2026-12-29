@@ -15,7 +15,7 @@ GitHub'a gönderilen kodun otomatik derlenip Docker imajına dönüştüğü ve 
 | 5 | Argo CD, probe'lar, Traefik Ingress | Tamamlandı |
 | 6 | Uçtan uca güncelleme | Tamamlandı |
 | 7 | Hatalı sürüm ve `git revert` ile rollback | Tamamlandı |
-| 8 | Prometheus ve Grafana | Planlandı |
+| 8 | Prometheus ve Grafana | Tamamlandı |
 | 9 | README, mimari diyagram, ekran görüntüleri | Planlandı |
 
 ## Mevcut bileşenler
@@ -67,6 +67,21 @@ kubectl apply -f deploy/application.yaml
 
 Argo CD arayüzü dışarı açılmaz: `kubectl -n argocd port-forward svc/argocd-server 8443:443`. Uygulama `http://push-to-pod.test` adresindedir. Bu ad, host'un `/etc/hosts` dosyasında bir düğüm IP'sine yönlendirilmelidir.
 
+### İzleme
+
+- `deploy/monitoring.yaml`: `kube-prometheus-stack` 96.11.2 chart'ını Argo CD ile kurar. Değerler dosyanın içindedir. Alertmanager kapalı, saklama süresi 3 gün, Prometheus diski 5 GB (`local-path`).
+- `deploy/monitoring/`: uygulamanın `ServiceMonitor` kaydı ve Grafana panosu (`push-to-pod.json`).
+
+Grafana parolası repoda yoktur. Yeni kümede, `monitoring.yaml` uygulanmadan önce oluşturulmalıdır:
+
+```bash
+kubectl create namespace monitoring
+openssl rand -base64 24 | tr -d '\n' | kubectl -n monitoring create secret generic grafana-admin --from-literal=admin-user=admin --from-file=admin-password=/dev/stdin
+kubectl apply -f deploy/monitoring.yaml
+```
+
+Arayüz dışarı açılmaz: `kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80`.
+
 ### Rollback
 
 Son sürüm commit'ini (`deploy: release <sha>`) geri almak yeterlidir, imaj yeniden derlenmez:
@@ -103,13 +118,17 @@ sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'li
 - **İmaj etiketi:** Tam commit SHA'sı. `latest` yok, böylece her dağıtım tek bir commit'e karşılık gelir.
 - **CI güvenliği:** Action'lar commit SHA'sına sabit, varsayılan yetki `contents: read`, `packages: write` yalnızca `image` işinde, `contents: write` yalnızca `deploy` işinde. Aynı daldaki çalışmalar `concurrency` ile sıraya girer.
 - **Pull tabanlı dağıtım:** Küme NAT arkasında. GitHub Actions kümeye erişmez, Argo CD Git'i izler.
-- **Kustomize ve Helm:** Uygulama için Kustomize, izleme için hazır Helm chart'ı (izleme planlandı).
+- **Kustomize ve Helm:** Uygulama için Kustomize, izleme için hazır Helm chart'ı.
 - **Kesintisiz güncelleme:** `maxUnavailable: 0` ve 5 saniyelik `preStop` beklemesi.
 - **Ingress yolu:** `Exact /`. `/metrics`, `/healthz` ve `/readyz` küme dışından erişilemez.
-- **Secret yönetimi:** Repoya secret girmez. CI geçici `GITHUB_TOKEN` kullanacak, Grafana parolası yalnızca kümede Secret olarak duracak (planlandı).
+- **Secret yönetimi:** Repoya secret girmez. CI geçici `GITHUB_TOKEN` kullanır, Grafana parolası yalnızca kümede Secret olarak durur.
 
 ## Bilinen sınırlar
 
+- Bildirim yok: chart'ın alarm kuralları Prometheus'ta görünür ama Alertmanager kapalı.
+- k3s'in scheduler, controller-manager ve kube-proxy metrikleri toplanmaz.
+- Uygulama yanıtları çoğunlukla en küçük histogram aralığının (0,1 ms) altında. Bu düzeydeki p50 ve p95 değerleri tahminidir.
+- Hata oranı yalnızca pod'a ulaşan istekleri kapsar.
 - Argo CD Git'i belirli aralıklarla yoklar, webhook yok. Git commit'inden dağıtıma kadar 1 ile 6 dakika arası süreler gözlendi.
 - Tek kontrol düzlemi ve tek fiziksel makine var, yüksek erişilebilirlik yok.
 - Uygulama internete açılmayacak, TLS kapsam dışı.
@@ -117,6 +136,14 @@ sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'li
 - Yeni oluşturulan bir VM, içinden ilk kez yeniden başlatıldığında kapanır (`virt-install` kurulum oturumu). `virsh start` sonrasında yeniden başlatma normal çalışır.
 
 ## Geliştirme geçmişi
+
+### 2026-12-29: Aşama 8, izleme
+
+- Prometheus ve Grafana Argo CD üzerinden kuruldu, uygulama panosu eklendi.
+- Uygulamanın yanıt süresi histogramına 5 ms altı aralıklar eklendi (`1a8a1c5`). Eski aralıklarla tüm istekler ilk aralığa düşüyordu.
+- Geçen kontroller: tüm Prometheus hedefleri `up` (iki uygulama pod'u, üç düğüm), panodaki dokuz sorgunun tamamı veri döndürdü, Grafana veri kaynağı bağlantısı, oturumsuz API isteğine `401`.
+- Pano tarayıcıda görsel olarak kontrol edilmedi.
+- Kurulum, yavaş imaj indirmeleri nedeniyle yaklaşık 11 dakika sürdü.
 
 ### 2026-12-29: Aşama 7, hatalı sürüm ve rollback
 
