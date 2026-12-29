@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - servicemonitor.yaml
+configMapGenerator:
+  - name: push-to-pod-dashboard
+    files:
+      - push-to-pod.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"

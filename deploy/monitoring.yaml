@@ -1,0 +1,71 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  sources:
+    - repoURL: https://github.com/emirfaruktopal/push-to-pod.git
+      targetRevision: main
+      path: deploy/monitoring
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 96.11.2
+      helm:
+        valuesObject:
+          alertmanager:
+            enabled: false
+          # k3s runs these inside its own process and does not expose their metrics.
+          kubeControllerManager:
+            enabled: false
+          kubeScheduler:
+            enabled: false
+          kubeProxy:
+            enabled: false
+          kubeEtcd:
+            enabled: false
+          prometheusOperator:
+            admissionWebhooks:
+              enabled: false
+            tls:
+              enabled: false
+          prometheus:
+            prometheusSpec:
+              retention: 3d
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 400Mi
+                limits:
+                  memory: 1Gi
+              storageSpec:
+                volumeClaimTemplate:
+                  spec:
+                    accessModes: [ReadWriteOnce]
+                    resources:
+                      requests:
+                        storage: 5Gi
+          grafana:
+            admin:
+              existingSecret: grafana-admin
+            sidecar:
+              datasources:
+                alertmanager:
+                  enabled: false
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

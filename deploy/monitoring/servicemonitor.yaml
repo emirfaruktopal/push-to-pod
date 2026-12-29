@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: push-to-pod
+  labels:
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [push-to-pod]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: push-to-pod
+  endpoints:
+    - port: http
+      interval: 15s
