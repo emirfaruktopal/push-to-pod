@@ -11,7 +11,7 @@ A GitOps delivery pipeline that takes a Go web service from `git push` to a thre
 ## How It Works
 
 ```mermaid
-flowchart LR
+flowchart TB
     dev([git push]) --> repo[(GitHub repository)]
     repo --> ci[GitHub Actions<br/>test, build]
     ci -->|image| ghcr[(GHCR)]
