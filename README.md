@@ -10,29 +10,7 @@ A GitOps delivery pipeline that takes a Go web service from `git push` to a thre
 
 ## How It Works
 
-```mermaid
-flowchart TB
-    dev([git push]) --> repo[(GitHub repository)]
-    repo --> ci[GitHub Actions<br/>test, build]
-    ci -->|image| ghcr[(GHCR)]
-    ci -->|new image tag| repo
-
-    subgraph k3s [k3s on three KVM machines]
-        argo[Argo CD]
-        subgraph workers [two workers]
-            app[push-to-pod<br/>2 pods]
-        end
-        traefik[Traefik]
-        prom[Prometheus] --> grafana[Grafana]
-    end
-
-    repo -->|polled| argo
-    argo -->|sync| app
-    ghcr -->|pull| app
-    traefik --> app
-    app -->|metrics| prom
-    user([browser]) --> traefik
-```
+![Architecture: a git push goes through GitHub Actions and GHCR, Argo CD syncs the k3s cluster, Prometheus and Grafana monitor it](assets/architecture.svg)
 
 1. A push that changes `app/` starts the workflow in [`ci.yml`](.github/workflows/ci.yml): `gofmt`, `go vet` and `go test -race`.
 2. The image is pushed to `ghcr.io/emirfaruktopal/push-to-pod` with the commit SHA as its tag. There is no `latest`.

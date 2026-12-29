@@ -137,6 +137,11 @@ sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'li
 
 ## Geliştirme geçmişi
 
+### 2026-12-29: Mimari diyagram SVG oldu
+
+- README'deki Mermaid diyagramı `assets/architecture.svg` ile değiştirildi. GitHub'ın Mermaid yerleşimi yatayda okunmayacak kadar küçük, dikeyde çok uzun çıkıyordu.
+- Mimari değişirse SVG elle güncellenmelidir. Çizim 838 ve 560 piksel genişlikte kontrol edildi.
+
 ### 2026-12-29: Aşama 9, belgeler
 
 - İngilizce `README.md`, banner, mimari diyagram, uygulama, CI, Argo CD ve Grafana ekran görüntüleri eklendi. Düzen, sahibin diğer repolarındaki README'lerle aynıdır.
