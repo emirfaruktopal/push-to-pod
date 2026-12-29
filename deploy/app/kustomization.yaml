@@ -11,4 +11,4 @@ labels:
     app.kubernetes.io/name: push-to-pod
 images:
 - name: ghcr.io/emirfaruktopal/push-to-pod
-  newTag: 379538f203ab486e926fdcc868e3733aa1da5647
+  newTag: 1a8a1c590adce9fddec073d647a93e4b4e4b805e
