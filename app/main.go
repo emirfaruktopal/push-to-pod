@@ -95,7 +95,7 @@ func run() error {
 	var ready atomic.Bool
 	ready.Store(true)
 	server := &http.Server{
-		Addr:              ":8080",
+		Addr:              ":8081",
 		Handler:           newHandler(hostname, &ready),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
