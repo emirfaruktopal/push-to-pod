@@ -12,7 +12,7 @@ GitHub'a gönderilen kodun otomatik derlenip Docker imajına dönüştüğü ve 
 | 2 | k3s kümesi | Tamamlandı |
 | 3 | Go uygulaması ve Docker imajı | Tamamlandı |
 | 4 | GitHub reposu, Actions, GHCR | Tamamlandı |
-| 5 | Argo CD, probe'lar, Traefik Ingress | Planlandı |
+| 5 | Argo CD, probe'lar, Traefik Ingress | Tamamlandı |
 | 6 | Uçtan uca güncelleme | Planlandı |
 | 7 | Hatalı sürüm ve `git revert` ile rollback | Planlandı |
 | 8 | Prometheus ve Grafana | Planlandı |
@@ -52,6 +52,21 @@ docker build --build-arg VERSION=<sürüm> -t webapp:<sürüm> app
 
 `.github/workflows/ci.yml`, `app/` veya workflow değişince çalışır. `test` işi `gofmt`, `go vet` ve `go test -race` çalıştırır. `image` işi yalnızca `main` push'larında imajı `ghcr.io/<sahip>/<repo>:<commit-sha>` olarak gönderir.
 
+### GitOps
+
+- `deploy/argocd/`: sürümü sabitlenmiş Argo CD `v3.6.7` kurulumu. Dex, ApplicationSet ve notifications kullanılmadığı için 0 kopyada.
+- `deploy/application.yaml`: Argo CD'yi `main` dalındaki `deploy/app` dizinine bağlar. `prune` ve `selfHeal` açık.
+- `deploy/app/`: uygulamanın Kustomize manifestleri. Çalışan sürümü `kustomization.yaml` içindeki `newTag` belirler.
+
+Argo CD kendi kurulumunu ve `application.yaml` dosyasını yönetmez, bunlar elle uygulanır:
+
+```bash
+kubectl apply --server-side -k deploy/argocd
+kubectl apply -f deploy/application.yaml
+```
+
+Argo CD arayüzü dışarı açılmaz: `kubectl -n argocd port-forward svc/argocd-server 8443:443`. Uygulama `http://push-to-pod.test` adresindedir. Bu ad, host'un `/etc/hosts` dosyasında bir düğüm IP'sine yönlendirilmelidir.
+
 ### Host gereksinimleri
 
 - `libvirtd.socket` etkin, kullanıcı `libvirt` grubunda, `kubectl` kurulu.
@@ -75,18 +90,27 @@ sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'li
 - **İstek sayısı:** Ayrı bir sayaç yok, histogramın `_count` serisi kullanılır.
 - **İmaj etiketi:** Tam commit SHA'sı. `latest` yok, böylece her dağıtım tek bir commit'e karşılık gelir.
 - **CI güvenliği:** Action'lar commit SHA'sına sabit, varsayılan yetki `contents: read`, `packages: write` yalnızca `image` işinde.
-- **Pull tabanlı dağıtım:** Küme NAT arkasında. GitHub Actions kümeye erişmez, Argo CD Git'i izler (planlandı).
-- **Kustomize ve Helm:** Uygulama için Kustomize, izleme için hazır Helm chart'ı (planlandı).
+- **Pull tabanlı dağıtım:** Küme NAT arkasında. GitHub Actions kümeye erişmez, Argo CD Git'i izler.
+- **Kustomize ve Helm:** Uygulama için Kustomize, izleme için hazır Helm chart'ı (izleme planlandı).
+- **Kesintisiz güncelleme:** `maxUnavailable: 0` ve 5 saniyelik `preStop` beklemesi. Güncelleme sırasındaki kesintisizlik henüz ölçülmedi.
+- **Ingress yolu:** `Exact /`. `/metrics`, `/healthz` ve `/readyz` küme dışından erişilemez.
 - **Secret yönetimi:** Repoya secret girmez. CI geçici `GITHUB_TOKEN` kullanacak, Grafana parolası yalnızca kümede Secret olarak duracak (planlandı).
 
 ## Bilinen sınırlar
 
+- CI yeni imaj etiketini `deploy/app/kustomization.yaml` dosyasına henüz yazmıyor, etiket elle değişiyor (Aşama 6).
 - Tek kontrol düzlemi ve tek fiziksel makine var, yüksek erişilebilirlik yok.
 - Uygulama internete açılmayacak, TLS kapsam dışı.
 - VM'ler host açılışında otomatik başlamaz: `virsh -c qemu:///system start <vm>`.
 - Yeni oluşturulan bir VM, içinden ilk kez yeniden başlatıldığında kapanır (`virt-install` kurulum oturumu). `virsh start` sonrasında yeniden başlatma normal çalışır.
 
 ## Geliştirme geçmişi
+
+### 2026-12-29: Aşama 5, Argo CD ve uygulama dağıtımı
+
+- `deploy/` eklendi, Argo CD kuruldu ve repoya bağlandı. Uygulama iki worker'da birer pod ile çalışıyor.
+- Geçen kontroller: `Synced/Healthy`, üç düğüm IP'sinden Ingress `200`, `/metrics` ve `/healthz` dışarıdan `404`, elle değiştirilen kopya sayısı ve silinen Service 3 saniyede geri geldi.
+- Probe testi: bir pod'un süreci `SIGSTOP` ile donduruldu. Pod 15. saniyede trafikten çıktı, 61. saniyede yeniden başlamış ve hazırdı. İlk 15 saniyede 113 isteğin 8'i başarısız oldu (1 saniyelik istemci zaman aşımı).
 
 ### 2026-12-29: Repo adı
 
