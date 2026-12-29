@@ -39,6 +39,8 @@ flowchart LR
 3. The workflow commits that tag to [`deploy/app/kustomization.yaml`](deploy/app/kustomization.yaml).
 4. Argo CD sees the commit and starts a rolling update. New pods get traffic only after their readiness probe passes.
 
+![CI run with the test, image and deploy jobs](assets/ci.png)
+
 ## Requirements
 
 | Needed on the host | Notes |
