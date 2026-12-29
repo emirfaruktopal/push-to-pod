@@ -1,4 +1,4 @@
-# Proje Bağlamı
+# push-to-pod: Proje Bağlamı
 
 ## Amaç
 
@@ -87,6 +87,10 @@ sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'li
 - Yeni oluşturulan bir VM, içinden ilk kez yeniden başlatıldığında kapanır (`virt-install` kurulum oturumu). `virsh start` sonrasında yeniden başlatma normal çalışır.
 
 ## Geliştirme geçmişi
+
+### 2026-12-29: Repo adı
+
+- Repo `k3s-gitops-platform` adından `push-to-pod` adına geçti. Yeni imaj yolu `ghcr.io/emirfaruktopal/push-to-pod`. Eski adla gönderilen imaj kullanılmıyor.
 
 ### 2026-12-29: Aşama 4, GitHub ve CI
 
