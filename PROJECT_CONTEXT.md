@@ -1,0 +1,110 @@
+# Proje Bağlamı
+
+## Amaç
+
+GitHub'a gönderilen kodun otomatik derlenip Docker imajına dönüştüğü ve Argo CD ile üç düğümlü bir k3s kümesine dağıtıldığı bir DevOps portföy projesi. Küme, tek bir Linux bilgisayardaki KVM sanal makinelerinde çalışır.
+
+## Durum
+
+| Aşama | İş | Durum |
+|---|---|---|
+| 1 | libvirt ve üç VM | Tamamlandı |
+| 2 | k3s kümesi | Tamamlandı |
+| 3 | Go uygulaması ve Docker imajı | Tamamlandı |
+| 4 | GitHub reposu, Actions, GHCR | Devam ediyor |
+| 5 | Argo CD, probe'lar, Traefik Ingress | Planlandı |
+| 6 | Uçtan uca güncelleme | Planlandı |
+| 7 | Hatalı sürüm ve `git revert` ile rollback | Planlandı |
+| 8 | Prometheus ve Grafana | Planlandı |
+| 9 | README, mimari diyagram, ekran görüntüleri | Planlandı |
+
+## Mevcut bileşenler
+
+`infra/create-vms.sh`, Ubuntu 24.04 cloud image'dan üç VM oluşturur ve DHCP'nin verdiği IP'leri libvirt `default` ağında sabitler. Var olan VM'leri atlar, tekrar çalıştırılabilir.
+
+| VM | vCPU | RAM | Disk | IP |
+|---|---|---|---|---|
+| k3s-cp-1 | 2 | 3 GB | 20 GB | 192.168.122.61 |
+| k3s-worker-1 | 2 | 4 GB | 20 GB | 192.168.122.153 |
+| k3s-worker-2 | 2 | 4 GB | 20 GB | 192.168.122.154 |
+
+IP'ler bu kuruluma özgüdür. Betik başka bir makinede farklı adresler sabitler. SSH kullanıcısı `ubuntu`, giriş yalnızca anahtarladır.
+
+`infra/install-k3s.sh <server-ip> <worker-ip>...`, k3s'i kontrol düzlemine kurar, worker'ları kümeye katar ve kubeconfig'i `~/.kube/config` dosyasına `600` izniyle yazar. Dosya zaten varsa dokunmaz. Katılım token'ı ekrana veya diske yazılmadan SSH stdin üzerinden aktarılır; k3s onu düğümde `k3s-agent.service.env` içinde saklar.
+
+Traefik, CoreDNS, metrics-server ve local-path-provisioner k3s ile gelir. Traefik, 80 ve 443 portlarını üç düğümün IP'sinde de yayımlar.
+
+`app/`, 8080 portunda çalışan Go servisidir. Tek doğrudan bağımlılığı `prometheus/client_golang`.
+
+| Yol | Davranış |
+|---|---|
+| `/` | Sürümü ve pod adını gösteren sayfa |
+| `/healthz` | Süreç yanıt verdiği sürece `200` |
+| `/readyz` | Hazırken `200`, kapanırken `503` |
+| `/metrics` | `app_build_info`, `http_request_duration_seconds` (yalnızca `/` istekleri), Go ve süreç metrikleri |
+
+Sürüm, derleme sırasında `VERSION` build argümanıyla gömülür.
+
+```bash
+cd app && go vet ./... && go test -race ./...
+docker build --build-arg VERSION=<sürüm> -t webapp:<sürüm> app
+```
+
+`.github/workflows/ci.yml`, `app/` veya workflow değişince çalışır. `test` işi `gofmt`, `go vet` ve `go test -race` çalıştırır. `image` işi yalnızca `main` push'larında imajı `ghcr.io/<sahip>/<repo>:<commit-sha>` olarak gönderir.
+
+### Host gereksinimleri
+
+- `libvirtd.socket` etkin, kullanıcı `libvirt` grubunda, `kubectl` kurulu.
+- Gelen ve yönlendirilen trafiği engelleyen ufw için gereken kurallar:
+
+```bash
+sudo ufw allow in on virbr0 to any port 67 proto udp comment 'libvirt DHCP'
+sudo ufw allow in on virbr0 to 192.168.122.1 port 53 proto udp comment 'libvirt DNS'
+sudo ufw allow in on virbr0 to 192.168.122.1 port 53 proto tcp comment 'libvirt DNS'
+sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'libvirt NAT'
+```
+
+`wlan0`, internete çıkan arayüzdür. Host başka bir arayüzle bağlanırsa son kural o arayüz için de eklenmelidir.
+
+## Teknik kararlar
+
+- **k3d yerine KVM:** Düğümler gerçek işletim sistemi, çekirdek ve ağ yığınına sahip olsun diye.
+- **k3s sürümü:** `v1.37.4+k3s1`, betikte sabit. Kontrol düzleminde `node-role.kubernetes.io/control-plane:NoSchedule` taint'i var, iş yükleri worker'larda çalışır. k3s sistem bileşenleri bu taint'i tolere eder ve kontrol düzleminde çalışabilir.
+- **Secret şifreleme:** `--secrets-encryption` ile Secret'lar k3s veritabanında şifreli (AES-CBC) tutulur.
+- **İmaj:** Çok aşamalı derleme, `distroless/static-debian13:nonroot` tabanı, UID 65532. Kabuk içermez, salt okunur dosya sistemi ve sıfır Linux capability ile çalışır. Dockerfile, host'ta `buildx` olmadığı için BuildKit'e özgü söz dizimi kullanmaz.
+- **İstek sayısı:** Ayrı bir sayaç yok, histogramın `_count` serisi kullanılır.
+- **İmaj etiketi:** Tam commit SHA'sı. `latest` yok, böylece her dağıtım tek bir commit'e karşılık gelir.
+- **CI güvenliği:** Action'lar commit SHA'sına sabit, varsayılan yetki `contents: read`, `packages: write` yalnızca `image` işinde.
+- **Pull tabanlı dağıtım:** Küme NAT arkasında. GitHub Actions kümeye erişmez, Argo CD Git'i izler (planlandı).
+- **Kustomize ve Helm:** Uygulama için Kustomize, izleme için hazır Helm chart'ı (planlandı).
+- **Secret yönetimi:** Repoya secret girmez. CI geçici `GITHUB_TOKEN` kullanacak, Grafana parolası yalnızca kümede Secret olarak duracak (planlandı).
+
+## Bilinen sınırlar
+
+- Tek kontrol düzlemi ve tek fiziksel makine var, yüksek erişilebilirlik yok.
+- Uygulama internete açılmayacak, TLS kapsam dışı.
+- VM'ler host açılışında otomatik başlamaz: `virsh -c qemu:///system start <vm>`.
+- Yeni oluşturulan bir VM, içinden ilk kez yeniden başlatıldığında kapanır (`virt-install` kurulum oturumu). `virsh start` sonrasında yeniden başlatma normal çalışır.
+
+## Geliştirme geçmişi
+
+### 2026-12-29: Aşama 3, uygulama ve imaj
+
+- `app/` altında Go servisi, testleri ve Dockerfile eklendi.
+- Geçen kontroller: `gofmt`, `go vet`, `go test -race` (4 test), imaj derlemesi (24 MB), kısıtlı konteynerde tüm yollar, `docker stop` ile çıkış kodu 0.
+- İmaj henüz bir registry'ye gönderilmedi ve kümede çalıştırılmadı.
+
+### 2026-12-29: Aşama 2, k3s kümesi
+
+- `infra/install-k3s.sh` eklendi, bir kontrol düzlemi ve iki worker'dan oluşan küme kuruldu.
+- Geçen kontroller: üç düğüm `Ready`, taint etkin, Secret şifreleme açık, dört deneme pod'u worker'lara 2-2 dağıldı, düğümler arası pod trafiği, servis ve dış DNS, üç düğüm IP'sinden Traefik Ingress (`200`).
+- Deneme kaynakları testten sonra silindi.
+- Çalıştırılmayan kontroller: kümenin VM yeniden başlatması sonrası toparlanması, betiğin kurulu kümede tekrar çalıştırılması, `shellcheck`.
+
+### 2026-12-29: Aşama 1, sanal makineler
+
+- `infra/create-vms.sh` eklendi, üç VM oluşturuldu ve IP'leri sabitlendi.
+- VM'ler ilk denemede IP alamadı. ufw'nin DHCP isteklerini engellediği, kural eklenince kiraların gelmesiyle doğrulandı.
+- Betikteki `virsh | grep -q` kalıbı `pipefail` altında SIGPIPE nedeniyle yanlış sonuç veriyordu, düzeltildi.
+- Geçen kontroller: üç VM'e SSH, VM'ler arası ping, DNS ve HTTPS erişimi, NTP, cloud-init, betiğin tekrar çalıştırılması, yeniden başlatma sonrası aynı IP ile SSH ve HTTPS.
+- Çalıştırılmayan kontrol: `shellcheck`, host'ta kurulu değil. Yalnızca `bash -n` kullanıldı.
