@@ -41,6 +41,8 @@ flowchart TB
 
 ![CI run with the test, image and deploy jobs](assets/ci.png)
 
+![Argo CD resource tree of the application](assets/argocd.jpg)
+
 ## Requirements
 
 | Needed on the host | Notes |

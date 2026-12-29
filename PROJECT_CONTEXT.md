@@ -16,7 +16,7 @@ GitHub'a gönderilen kodun otomatik derlenip Docker imajına dönüştüğü ve 
 | 6 | Uçtan uca güncelleme | Tamamlandı |
 | 7 | Hatalı sürüm ve `git revert` ile rollback | Tamamlandı |
 | 8 | Prometheus ve Grafana | Tamamlandı |
-| 9 | README, mimari diyagram, ekran görüntüleri | Devam ediyor: Argo CD ve Grafana görüntüleri eksik |
+| 9 | README, mimari diyagram, ekran görüntüleri | Tamamlandı |
 
 ## Mevcut bileşenler
 
@@ -139,9 +139,10 @@ sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'li
 
 ### 2026-12-29: Aşama 9, belgeler
 
-- İngilizce `README.md`, banner, mimari diyagram, uygulama ve CI ekran görüntüleri eklendi. Düzen, sahibin diğer repolarındaki README'lerle aynıdır.
+- İngilizce `README.md`, banner, mimari diyagram, uygulama, CI, Argo CD ve Grafana ekran görüntüleri eklendi. Düzen, sahibin diğer repolarındaki README'lerle aynıdır.
 - Lisans aynı repolarla uyumlu seçildi: kaynak kod MIT, belgeler ve görseller CC-BY-4.0.
 - Toparlanma testi: üç VM aynı anda yeniden başlatıldı. Uygulama 38, tüm bileşenler 45 saniyede geri geldi.
+- Pano tarayıcıda kontrol edildi, sekiz panelin tamamı veri gösteriyor.
 - README'deki kurulum adımları temiz bir makinede baştan sona denenmedi.
 
 ### 2026-12-29: Aşama 8, izleme
