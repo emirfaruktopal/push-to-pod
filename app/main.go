@@ -24,7 +24,7 @@ var page = template.Must(template.New("page").Parse(`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>k3s GitOps demo</title>
+<title>push-to-pod</title>
 <style>
 body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
 dt { font-weight: 600; margin-top: 1rem; }
@@ -32,7 +32,7 @@ dd { margin: 0; font-family: monospace; }
 </style>
 </head>
 <body>
-<h1>k3s GitOps demo</h1>
+<h1>push-to-pod</h1>
 <dl>
 <dt>Version</dt><dd>{{.Version}}</dd>
 <dt>Pod</dt><dd>{{.Hostname}}</dd>
