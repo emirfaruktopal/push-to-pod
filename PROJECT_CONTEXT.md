@@ -14,7 +14,7 @@ GitHub'a gönderilen kodun otomatik derlenip Docker imajına dönüştüğü ve 
 | 4 | GitHub reposu, Actions, GHCR | Tamamlandı |
 | 5 | Argo CD, probe'lar, Traefik Ingress | Tamamlandı |
 | 6 | Uçtan uca güncelleme | Tamamlandı |
-| 7 | Hatalı sürüm ve `git revert` ile rollback | Planlandı |
+| 7 | Hatalı sürüm ve `git revert` ile rollback | Tamamlandı |
 | 8 | Prometheus ve Grafana | Planlandı |
 | 9 | README, mimari diyagram, ekran görüntüleri | Planlandı |
 
@@ -67,6 +67,18 @@ kubectl apply -f deploy/application.yaml
 
 Argo CD arayüzü dışarı açılmaz: `kubectl -n argocd port-forward svc/argocd-server 8443:443`. Uygulama `http://push-to-pod.test` adresindedir. Bu ad, host'un `/etc/hosts` dosyasında bir düğüm IP'sine yönlendirilmelidir.
 
+### Rollback
+
+Son sürüm commit'ini (`deploy: release <sha>`) geri almak yeterlidir, imaj yeniden derlenmez:
+
+```bash
+git pull
+git revert <sürüm-commit'i>
+git push
+```
+
+Hatalı uygulama commit'i ayrıca geri alınmalıdır. Aksi halde `app/` altındaki bir sonraki değişiklik hatayı yeniden yayımlar.
+
 ### Host gereksinimleri
 
 - `libvirtd.socket` etkin, kullanıcı `libvirt` grubunda, `kubectl` kurulu.
@@ -98,13 +110,20 @@ sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'li
 
 ## Bilinen sınırlar
 
-- Argo CD Git'i belirli aralıklarla yoklar, webhook yok. Yeni sürümün görülmesi birkaç dakika sürebilir.
+- Argo CD Git'i belirli aralıklarla yoklar, webhook yok. Git commit'inden dağıtıma kadar 1 ile 6 dakika arası süreler gözlendi.
 - Tek kontrol düzlemi ve tek fiziksel makine var, yüksek erişilebilirlik yok.
 - Uygulama internete açılmayacak, TLS kapsam dışı.
 - VM'ler host açılışında otomatik başlamaz: `virsh -c qemu:///system start <vm>`.
 - Yeni oluşturulan bir VM, içinden ilk kez yeniden başlatıldığında kapanır (`virt-install` kurulum oturumu). `virsh start` sonrasında yeniden başlatma normal çalışır.
 
 ## Geliştirme geçmişi
+
+### 2026-12-29: Aşama 7, hatalı sürüm ve rollback
+
+- Bilerek bozuk bir sürüm (`4481bf4`, yanlış port) yayımlandı. Birim testleri portu denetlemediği için CI geçti.
+- Yeni pod readiness'i geçemedi, `maxUnavailable: 0` sayesinde iki eski pod çalışmayı sürdürdü.
+- `121f356` ile sürüm commit'i geri alındı, Argo CD yaklaşık 3,5 dakika sonra `19677b9` sürümüne döndü. Ardından hatalı kod da geri alındı ve `379538f` yayına çıktı.
+- 927 saniyelik testte Ingress'e atılan 9.249 isteğin tamamı `200` döndü, bozuk sürümden yanıt gelmedi.
 
 ### 2026-12-29: Aşama 6, uçtan uca güncelleme
 
