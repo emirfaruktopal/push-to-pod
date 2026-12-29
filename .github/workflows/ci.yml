@@ -8,6 +8,8 @@ on:
     paths: [app/**, .github/workflows/ci.yml]
   workflow_dispatch:
 
+concurrency: ci-${{ github.ref }}
+
 permissions:
   contents: read
 
@@ -53,3 +55,27 @@ jobs:
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE"
+
+  deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Set image tag
+        working-directory: deploy/app
+        run: kustomize edit set image "ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA"
+      - name: Commit
+        run: |
+          if git diff --quiet; then
+            echo "Image tag is already up to date"
+            exit 0
+          fi
+          git config user.name "Emir"
+          git config user.email "$GITHUB_REPOSITORY_OWNER_ID+$GITHUB_REPOSITORY_OWNER@users.noreply.github.com"
+          git commit -am "deploy: release ${GITHUB_SHA::7}"
+          git push
