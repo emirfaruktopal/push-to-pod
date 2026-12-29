@@ -11,7 +11,7 @@ GitHub'a gönderilen kodun otomatik derlenip Docker imajına dönüştüğü ve 
 | 1 | libvirt ve üç VM | Tamamlandı |
 | 2 | k3s kümesi | Tamamlandı |
 | 3 | Go uygulaması ve Docker imajı | Tamamlandı |
-| 4 | GitHub reposu, Actions, GHCR | Devam ediyor |
+| 4 | GitHub reposu, Actions, GHCR | Tamamlandı |
 | 5 | Argo CD, probe'lar, Traefik Ingress | Planlandı |
 | 6 | Uçtan uca güncelleme | Planlandı |
 | 7 | Hatalı sürüm ve `git revert` ile rollback | Planlandı |
@@ -87,6 +87,13 @@ sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'li
 - Yeni oluşturulan bir VM, içinden ilk kez yeniden başlatıldığında kapanır (`virt-install` kurulum oturumu). `virsh start` sonrasında yeniden başlatma normal çalışır.
 
 ## Geliştirme geçmişi
+
+### 2026-12-29: Aşama 4, GitHub ve CI
+
+- Repo yayımlandı: `github.com/emirfaruktopal/k3s-gitops-platform`. CI workflow'u eklendi, imaj GHCR'ye gönderildi.
+- Boş repoya yapılan ilk push workflow'u tetiklemedi. `workflow_dispatch` eklendi, sonraki push normal çalıştı.
+- Geçen kontroller: `shellcheck` (iki betik), gitleaks taraması, CI'da `test` ve `image` işleri, imaj manifest'ine GHCR'den oturumsuz erişim.
+- İmaj henüz kümeye dağıtılmadı.
 
 ### 2026-12-29: Aşama 3, uygulama ve imaj
 
