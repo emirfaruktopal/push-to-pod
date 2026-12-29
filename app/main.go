@@ -51,7 +51,7 @@ func newHandler(hostname string, ready *atomic.Bool) http.Handler {
 	duration := prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "http_request_duration_seconds",
 		Help:    "Duration of page requests.",
-		Buckets: prometheus.DefBuckets,
+		Buckets: []float64{.0001, .00025, .0005, .001, .0025, .005, .01, .05, .1, .5, 1},
 	}, []string{"code", "method"})
 
 	registry := prometheus.NewRegistry()
