@@ -13,7 +13,7 @@ GitHub'a gönderilen kodun otomatik derlenip Docker imajına dönüştüğü ve 
 | 3 | Go uygulaması ve Docker imajı | Tamamlandı |
 | 4 | GitHub reposu, Actions, GHCR | Tamamlandı |
 | 5 | Argo CD, probe'lar, Traefik Ingress | Tamamlandı |
-| 6 | Uçtan uca güncelleme | Planlandı |
+| 6 | Uçtan uca güncelleme | Tamamlandı |
 | 7 | Hatalı sürüm ve `git revert` ile rollback | Planlandı |
 | 8 | Prometheus ve Grafana | Planlandı |
 | 9 | README, mimari diyagram, ekran görüntüleri | Planlandı |
@@ -50,7 +50,7 @@ cd app && go vet ./... && go test -race ./...
 docker build --build-arg VERSION=<sürüm> -t webapp:<sürüm> app
 ```
 
-`.github/workflows/ci.yml`, `app/` veya workflow değişince çalışır. `test` işi `gofmt`, `go vet` ve `go test -race` çalıştırır. `image` işi yalnızca `main` push'larında imajı `ghcr.io/<sahip>/<repo>:<commit-sha>` olarak gönderir.
+`.github/workflows/ci.yml`, `app/` veya workflow değişince çalışır. `test` işi `gofmt`, `go vet` ve `go test -race` çalıştırır. `image` işi yalnızca `main` push'larında imajı `ghcr.io/<sahip>/<repo>:<commit-sha>` olarak gönderir. `deploy` işi aynı etiketi `kustomize edit set image` ile `deploy/app/kustomization.yaml` dosyasına yazar ve `main`'e commit'ler. Bu commit CI'ı yeniden tetiklemez.
 
 ### GitOps
 
@@ -89,22 +89,28 @@ sudo ufw route allow in on virbr0 out on wlan0 from 192.168.122.0/24 comment 'li
 - **İmaj:** Çok aşamalı derleme, `distroless/static-debian13:nonroot` tabanı, UID 65532. Kabuk içermez, salt okunur dosya sistemi ve sıfır Linux capability ile çalışır. Dockerfile, host'ta `buildx` olmadığı için BuildKit'e özgü söz dizimi kullanmaz.
 - **İstek sayısı:** Ayrı bir sayaç yok, histogramın `_count` serisi kullanılır.
 - **İmaj etiketi:** Tam commit SHA'sı. `latest` yok, böylece her dağıtım tek bir commit'e karşılık gelir.
-- **CI güvenliği:** Action'lar commit SHA'sına sabit, varsayılan yetki `contents: read`, `packages: write` yalnızca `image` işinde.
+- **CI güvenliği:** Action'lar commit SHA'sına sabit, varsayılan yetki `contents: read`, `packages: write` yalnızca `image` işinde, `contents: write` yalnızca `deploy` işinde. Aynı daldaki çalışmalar `concurrency` ile sıraya girer.
 - **Pull tabanlı dağıtım:** Küme NAT arkasında. GitHub Actions kümeye erişmez, Argo CD Git'i izler.
 - **Kustomize ve Helm:** Uygulama için Kustomize, izleme için hazır Helm chart'ı (izleme planlandı).
-- **Kesintisiz güncelleme:** `maxUnavailable: 0` ve 5 saniyelik `preStop` beklemesi. Güncelleme sırasındaki kesintisizlik henüz ölçülmedi.
+- **Kesintisiz güncelleme:** `maxUnavailable: 0` ve 5 saniyelik `preStop` beklemesi.
 - **Ingress yolu:** `Exact /`. `/metrics`, `/healthz` ve `/readyz` küme dışından erişilemez.
 - **Secret yönetimi:** Repoya secret girmez. CI geçici `GITHUB_TOKEN` kullanacak, Grafana parolası yalnızca kümede Secret olarak duracak (planlandı).
 
 ## Bilinen sınırlar
 
-- CI yeni imaj etiketini `deploy/app/kustomization.yaml` dosyasına henüz yazmıyor, etiket elle değişiyor (Aşama 6).
+- Argo CD Git'i belirli aralıklarla yoklar, webhook yok. Yeni sürümün görülmesi birkaç dakika sürebilir.
 - Tek kontrol düzlemi ve tek fiziksel makine var, yüksek erişilebilirlik yok.
 - Uygulama internete açılmayacak, TLS kapsam dışı.
 - VM'ler host açılışında otomatik başlamaz: `virsh -c qemu:///system start <vm>`.
 - Yeni oluşturulan bir VM, içinden ilk kez yeniden başlatıldığında kapanır (`virt-install` kurulum oturumu). `virsh start` sonrasında yeniden başlatma normal çalışır.
 
 ## Geliştirme geçmişi
+
+### 2026-12-29: Aşama 6, uçtan uca güncelleme
+
+- CI'a `deploy` işi eklendi. `kustomization.yaml`, sürüm commit'leri tek satırlık fark olsun diye `kustomize edit` biçimine getirildi.
+- Tek bir `git push` ile `5880645` sürümünden `19677b9` sürümüne geçildi. Push'tan yeni sürümün ilk yanıtına kadar yaklaşık 2 dakika 10 saniye geçti.
+- Kesinti testi: geçiş boyunca Ingress'e saniyede yaklaşık 10 istek atıldı, 1.729 isteğin tamamı `200` döndü. Tek ölçümdür.
 
 ### 2026-12-29: Aşama 5, Argo CD ve uygulama dağıtımı
 
