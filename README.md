@@ -6,7 +6,7 @@ A GitOps delivery pipeline that takes a Go web service from `git push` to a thre
 
 `push-to-pod` builds, tests and publishes a container image with GitHub Actions, writes the new image tag back to Git, and lets Argo CD roll it out. The cluster runs on three KVM virtual machines on one Linux computer, one control plane and two workers, all created by scripts in this repository. GitHub never connects to the cluster: Argo CD pulls from Git, so it works behind NAT without open ports. Prometheus and Grafana collect metrics from the nodes and the application.
 
-![push-to-pod application page](assets/app.png)
+![Grafana dashboard of the application](assets/grafana.jpg)
 
 ## How It Works
 
@@ -98,6 +98,8 @@ Point the host name at any node and open <http://push-to-pod.test>:
 ```sh
 echo "<control-plane-ip> push-to-pod.test" | sudo tee -a /etc/hosts
 ```
+
+![push-to-pod application page](assets/app.png)
 
 ### Monitoring
 
